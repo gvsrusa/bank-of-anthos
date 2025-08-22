@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai-agents-config
+  namespace: intellibank-agents
+data:
+  # Global agent configuration
+  log_level: "INFO"
+  enable_metrics: "true"
+  enable_tracing: "true"
+  metrics_port: "9090"
+  health_check_interval: "30"
+  
+  # A2A Protocol configuration
+  a2a_message_timeout: "30"
+  a2a_retry_attempts: "3"
+  a2a_max_concurrent: "10"
+  
+  # Database configuration
+  db_pool_size: "10"
+  db_max_overflow: "20"
+  db_timeout: "30"
+  
+  # Redis configuration
+  redis_pool_size: "10"
+  redis_timeout: "5"
+  
+  # Monitoring configuration
+  prometheus_enabled: "true"
+  jaeger_enabled: "true"
+  
+  # Security configuration
+  cors_enabled: "true"
+  cors_origins: "*"
+  rate_limit_requests: "100"
+  rate_limit_window: "60"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crew-ai-config
+  namespace: intellibank-agents
+data:
+  crew_config.yaml: |
+    # CrewAI Configuration for IntelliBank
+    crew:
+      name: "IntelliBank Financial Agents"
+      description: "Multi-agent system for intelligent financial services"
+      
+    agents:
+      risk_assessor:
+        role: "Risk Assessment Specialist"
+        goal: "Evaluate transaction risk and provide actionable insights"
+        backstory: "Expert in financial risk analysis with deep understanding of banking patterns"
+        
+      fraud_detector:
+        role: "Fraud Detection Specialist" 
+        goal: "Identify and prevent fraudulent activities"
+        backstory: "Cybersecurity expert specialized in financial fraud patterns"
+        
+      financial_advisor:
+        role: "Financial Advisory Specialist"
+        goal: "Provide personalized financial guidance and recommendations"
+        backstory: "Certified financial planner with expertise in personal finance optimization"
+    
+    tasks:
+      transaction_analysis:
+        description: "Analyze incoming transaction for risk and fraud indicators"
+        agents: ["risk_assessor", "fraud_detector"]
+        
+      financial_planning:
+        description: "Generate personalized financial recommendations"
+        agents: ["financial_advisor"]
+        
+      comprehensive_review:
+        description: "Collaborative analysis requiring all agents"
+        agents: ["risk_assessor", "fraud_detector", "financial_advisor"]

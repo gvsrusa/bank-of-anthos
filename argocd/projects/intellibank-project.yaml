@@ -1,0 +1,128 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: intellibank
+  namespace: argocd
+  labels:
+    app: intellibank
+spec:
+  description: IntelliBank AI-Powered Banking Platform
+  
+  # Source repositories allowed for this project
+  sourceRepos:
+  - https://github.com/gvsrusa/bank-of-anthos.git
+  - https://github.com/gvsrusa/bank-of-anthos
+  
+  # Destination clusters and namespaces allowed for this project
+  destinations:
+  - namespace: default
+    server: https://kubernetes.default.svc
+  - namespace: intellibank-agents
+    server: https://kubernetes.default.svc
+  - namespace: istio-system
+    server: https://kubernetes.default.svc
+  - namespace: monitoring
+    server: https://kubernetes.default.svc
+  - namespace: argocd
+    server: https://kubernetes.default.svc
+  
+  # Cluster-scoped resources allowed to be managed
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+  - group: 'rbac.authorization.k8s.io'
+    kind: ClusterRole
+  - group: 'rbac.authorization.k8s.io'
+    kind: ClusterRoleBinding
+  - group: 'apiextensions.k8s.io'
+    kind: CustomResourceDefinition
+  - group: 'install.istio.io'
+    kind: IstioOperator
+  - group: 'networking.istio.io'
+    kind: Gateway
+  - group: 'security.istio.io'
+    kind: PeerAuthentication
+  - group: 'security.istio.io'
+    kind: AuthorizationPolicy
+  
+  # Namespace-scoped resources allowed to be managed
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Secret
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: 'apps'
+    kind: Deployment
+  - group: 'apps'
+    kind: StatefulSet
+  - group: 'apps'
+    kind: DaemonSet
+  - group: 'networking.k8s.io'
+    kind: NetworkPolicy
+  - group: 'networking.k8s.io'
+    kind: Ingress
+  - group: 'networking.istio.io'
+    kind: VirtualService
+  - group: 'networking.istio.io'
+    kind: DestinationRule
+  - group: 'security.istio.io'
+    kind: PeerAuthentication
+  - group: 'security.istio.io'
+    kind: AuthorizationPolicy
+  - group: 'autoscaling'
+    kind: HorizontalPodAutoscaler
+  - group: 'policy'
+    kind: PodDisruptionBudget
+  - group: 'monitoring.coreos.com'
+    kind: ServiceMonitor
+  - group: 'batch'
+    kind: Job
+  - group: 'batch'
+    kind: CronJob
+  
+  # RBAC policies
+  roles:
+  # Role for developers
+  - name: developer
+    description: Developer access to IntelliBank applications
+    policies:
+    - p, proj:intellibank:developer, applications, get, intellibank/*, allow
+    - p, proj:intellibank:developer, applications, sync, intellibank/*, allow
+    - p, proj:intellibank:developer, logs, get, intellibank/*, allow
+    - p, proj:intellibank:developer, exec, create, intellibank/*, allow
+    groups:
+    - intellibank-developers
+  
+  # Role for operators
+  - name: operator
+    description: Operator access to IntelliBank applications
+    policies:
+    - p, proj:intellibank:operator, applications, *, intellibank/*, allow
+    - p, proj:intellibank:operator, repositories, *, *, allow
+    - p, proj:intellibank:operator, logs, get, intellibank/*, allow
+    - p, proj:intellibank:operator, exec, create, intellibank/*, allow
+    groups:
+    - intellibank-operators
+  
+  # Sync windows for automated deployments
+  syncWindows:
+  - kind: allow
+    schedule: '0 2 * * *'  # Allow automated sync at 2 AM daily
+    duration: 2h
+    applications:
+    - intellibank-*
+    namespaces:
+    - intellibank-agents
+    - istio-system
+  
+  # Prevent deletion of critical resources
+  orphanedResources:
+    warn: true
+    
+  # Signature verification (optional)
+  signatureKeys:
+  - keyID: intellibank-signing-key

@@ -1,0 +1,59 @@
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: intellibank-gateway
+  namespace: istio-system
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+  # HTTP configuration
+  - port:
+      number: 80
+      name: http
+      protocol: HTTP
+    hosts:
+    - intellibank.local
+    - "*.intellibank.local"
+    tls:
+      httpsRedirect: true
+  
+  # HTTPS configuration
+  - port:
+      number: 443
+      name: https
+      protocol: HTTPS
+    hosts:
+    - intellibank.local
+    - "*.intellibank.local"
+    tls:
+      mode: SIMPLE
+      credentialName: intellibank-tls-secret
+  
+  # API Gateway for agents
+  - port:
+      number: 8080
+      name: agent-api
+      protocol: HTTP
+    hosts:
+    - api.intellibank.local
+---
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: intellibank-agents-gateway
+  namespace: intellibank-agents
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+  - port:
+      number: 80
+      name: http
+      protocol: HTTP
+    hosts:
+    - agents.intellibank.local
+    - orchestrator.intellibank.local
+    - risk.intellibank.local
+    - fraud.intellibank.local
+    - advisory.intellibank.local

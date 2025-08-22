@@ -1,0 +1,82 @@
+apiVersion: install.istio.io/v1alpha1
+kind: IstioOperator
+metadata:
+  name: intellibank-ambient
+  namespace: istio-system
+spec:
+  # Enable Ambient Mode for zero-trust architecture
+  values:
+    pilot:
+      env:
+        EXTERNAL_ISTIOD: false
+        ENABLE_AMBIENT: true
+        ENABLE_WORKLOAD_ENTRY_AUTOREGISTRATION: true
+    
+    # Enable ztunnel for ambient mode
+    ztunnel:
+      enabled: true
+    
+    # Gateway configuration
+    gateways:
+      istio-ingressgateway:
+        enabled: true
+        k8s:
+          service:
+            type: LoadBalancer
+          
+    # CNI configuration for ambient mode
+    cni:
+      enabled: true
+      ambient:
+        enabled: true
+  
+  # Component configuration
+  components:
+    pilot:
+      k8s:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+    
+    ingressGateways:
+    - name: istio-ingressgateway
+      enabled: true
+      k8s:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 2000m
+            memory: 1024Mi
+        service:
+          type: LoadBalancer
+          ports:
+          - port: 15021
+            targetPort: 15021
+            name: status-port
+          - port: 80
+            targetPort: 8080
+            name: http2
+          - port: 443
+            targetPort: 8443
+            name: https
+          - port: 31400
+            targetPort: 31400
+            name: tcp
+    
+    # Enable CNI for ambient mode
+    cni:
+      enabled: true
+      k8s:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi

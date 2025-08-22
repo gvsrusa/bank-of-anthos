@@ -1,0 +1,117 @@
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: orchestrator-access
+  namespace: intellibank-agents
+spec:
+  selector:
+    matchLabels:
+      component: orchestrator
+  rules:
+  # Allow access from Bank of Anthos frontend
+  - from:
+    - source:
+        namespaces: ["default"]
+        principals: ["cluster.local/ns/default/sa/default"]
+    to:
+    - operation:
+        methods: ["GET", "POST"]
+        paths: ["/api/*", "/health", "/ready", "/metrics"]
+  # Allow access from ingress gateway
+  - from:
+    - source:
+        namespaces: ["istio-system"]
+    to:
+    - operation:
+        methods: ["GET", "POST"]
+        paths: ["/api/*", "/health", "/ready"]
+---
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: risk-agent-access
+  namespace: intellibank-agents
+spec:
+  selector:
+    matchLabels:
+      component: risk-agent
+  rules:
+  # Only allow access from orchestrator
+  - from:
+    - source:
+        principals: ["cluster.local/ns/intellibank-agents/sa/orchestrator-sa"]
+    to:
+    - operation:
+        methods: ["GET", "POST"]
+        paths: ["/api/*", "/health", "/ready"]
+  # Allow Prometheus scraping
+  - from:
+    - source:
+        namespaces: ["monitoring"]
+    to:
+    - operation:
+        methods: ["GET"]
+        paths: ["/metrics"]
+---
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: fraud-agent-access
+  namespace: intellibank-agents
+spec:
+  selector:
+    matchLabels:
+      component: fraud-agent
+  rules:
+  # Only allow access from orchestrator
+  - from:
+    - source:
+        principals: ["cluster.local/ns/intellibank-agents/sa/orchestrator-sa"]
+    to:
+    - operation:
+        methods: ["GET", "POST"]
+        paths: ["/api/*", "/health", "/ready"]
+  # Allow Prometheus scraping
+  - from:
+    - source:
+        namespaces: ["monitoring"]
+    to:
+    - operation:
+        methods: ["GET"]
+        paths: ["/metrics"]
+---
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: advisory-agent-access
+  namespace: intellibank-agents
+spec:
+  selector:
+    matchLabels:
+      component: advisory-agent
+  rules:
+  # Only allow access from orchestrator
+  - from:
+    - source:
+        principals: ["cluster.local/ns/intellibank-agents/sa/orchestrator-sa"]
+    to:
+    - operation:
+        methods: ["GET", "POST"]
+        paths: ["/api/*", "/health", "/ready"]
+  # Allow Prometheus scraping
+  - from:
+    - source:
+        namespaces: ["monitoring"]
+    to:
+    - operation:
+        methods: ["GET"]
+        paths: ["/metrics"]
+---
+# Default deny policy for additional security
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: deny-all
+  namespace: intellibank-agents
+spec:
+  # Empty rules means deny all

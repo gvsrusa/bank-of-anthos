@@ -1,0 +1,55 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: intellibank-agents-production
+
+namespace: intellibank-agents
+
+resources:
+  - ../../base
+  - hpa.yaml
+  - pdb.yaml
+  - monitoring.yaml
+
+patchesStrategicMerge:
+  - resources-patch.yaml
+  - secrets-patch.yaml
+
+images:
+  - name: risk-agent
+    newName: gcr.io/bank-of-anthos-469601/risk-agent
+    newTag: v1.0.0
+  - name: fraud-agent
+    newName: gcr.io/bank-of-anthos-469601/fraud-agent
+    newTag: v1.0.0
+  - name: advisory-agent
+    newName: gcr.io/bank-of-anthos-469601/advisory-agent
+    newTag: v1.0.0
+  - name: orchestrator
+    newName: gcr.io/bank-of-anthos-469601/orchestrator
+    newTag: v1.0.0
+
+commonLabels:
+  environment: production
+
+# Production-specific patches
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: ENVIRONMENT
+          value: production
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: ENABLE_PROFILING
+          value: "false"
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: LOG_LEVEL
+          value: "WARN"

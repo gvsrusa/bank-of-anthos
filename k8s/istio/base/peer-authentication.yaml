@@ -1,0 +1,78 @@
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: intellibank-agents
+spec:
+  # Require mTLS for all services in the namespace
+  mtls:
+    mode: STRICT
+---
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: orchestrator-auth
+  namespace: intellibank-agents
+spec:
+  selector:
+    matchLabels:
+      component: orchestrator
+  mtls:
+    mode: STRICT
+  # Allow specific ports for health checks
+  portLevelMtls:
+    8000:
+      mode: STRICT
+    9090:
+      mode: PERMISSIVE  # Prometheus metrics
+---
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: risk-agent-auth
+  namespace: intellibank-agents
+spec:
+  selector:
+    matchLabels:
+      component: risk-agent
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    8001:
+      mode: STRICT
+    9090:
+      mode: PERMISSIVE  # Prometheus metrics
+---
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: fraud-agent-auth
+  namespace: intellibank-agents
+spec:
+  selector:
+    matchLabels:
+      component: fraud-agent
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    8002:
+      mode: STRICT
+    9090:
+      mode: PERMISSIVE  # Prometheus metrics
+---
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: advisory-agent-auth
+  namespace: intellibank-agents
+spec:
+  selector:
+    matchLabels:
+      component: advisory-agent
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    8003:
+      mode: STRICT
+    9090:
+      mode: PERMISSIVE  # Prometheus metrics

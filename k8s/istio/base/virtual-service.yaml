@@ -1,0 +1,119 @@
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: intellibank-frontend
+  namespace: default
+spec:
+  hosts:
+  - intellibank.local
+  gateways:
+  - istio-system/intellibank-gateway
+  http:
+  - match:
+    - uri:
+        prefix: /
+    route:
+    - destination:
+        host: frontend
+        port:
+          number: 80
+    headers:
+      request:
+        set:
+          X-Forwarded-Proto: https
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: intellibank-orchestrator
+  namespace: intellibank-agents
+spec:
+  hosts:
+  - orchestrator.intellibank.local
+  gateways:
+  - intellibank-agents-gateway
+  http:
+  - match:
+    - uri:
+        prefix: /
+    route:
+    - destination:
+        host: orchestrator-service
+        port:
+          number: 8000
+    headers:
+      request:
+        set:
+          X-Agent-Gateway: orchestrator
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: intellibank-risk-agent
+  namespace: intellibank-agents
+spec:
+  hosts:
+  - risk.intellibank.local
+  gateways:
+  - intellibank-agents-gateway
+  http:
+  - match:
+    - uri:
+        prefix: /
+    route:
+    - destination:
+        host: risk-agent-service
+        port:
+          number: 8001
+    headers:
+      request:
+        set:
+          X-Agent-Gateway: risk-assessment
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: intellibank-fraud-agent
+  namespace: intellibank-agents
+spec:
+  hosts:
+  - fraud.intellibank.local
+  gateways:
+  - intellibank-agents-gateway
+  http:
+  - match:
+    - uri:
+        prefix: /
+    route:
+    - destination:
+        host: fraud-agent-service
+        port:
+          number: 8002
+    headers:
+      request:
+        set:
+          X-Agent-Gateway: fraud-detection
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: intellibank-advisory-agent
+  namespace: intellibank-agents
+spec:
+  hosts:
+  - advisory.intellibank.local
+  gateways:
+  - intellibank-agents-gateway
+  http:
+  - match:
+    - uri:
+        prefix: /
+    route:
+    - destination:
+        host: advisory-agent-service
+        port:
+          number: 8003
+    headers:
+      request:
+        set:
+          X-Agent-Gateway: financial-advisory

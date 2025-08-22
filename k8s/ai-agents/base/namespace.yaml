@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: intellibank-agents
+  labels:
+    name: intellibank-agents
+    app: intellibank
+    component: ai-agents
+    istio.io/rev: default
+  annotations:
+    # Enable Istio Ambient Mode
+    ambient.istio.io/redirection: enabled

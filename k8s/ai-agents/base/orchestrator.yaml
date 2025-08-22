@@ -1,0 +1,169 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-orchestrator
+  namespace: intellibank-agents
+  labels:
+    app: intellibank
+    component: orchestrator
+    version: v1.0.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: intellibank
+      component: orchestrator
+  template:
+    metadata:
+      labels:
+        app: intellibank
+        component: orchestrator
+        version: v1.0.0
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: orchestrator-sa
+      containers:
+      - name: orchestrator
+        image: gcr.io/PROJECT_ID/orchestrator:latest
+        ports:
+        - containerPort: 8000
+          name: http
+        - containerPort: 9090
+          name: metrics
+        env:
+        - name: PORT
+          value: "8000"
+        - name: METRICS_PORT
+          value: "9090"
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: ai-agents-config
+              key: log_level
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ai-agents-secrets
+              key: gemini-api-key
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: ai-agents-secrets
+              key: database-url
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: ai-agents-secrets
+              key: redis-url
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: ai-agents-secrets
+              key: jwt-secret
+        - name: AGENT_TYPE
+          value: "orchestrator"
+        - name: AGENT_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: RISK_AGENT_URL
+          value: "http://risk-agent-service:8001"
+        - name: FRAUD_AGENT_URL
+          value: "http://fraud-agent-service:8002"
+        - name: ADVISORY_AGENT_URL
+          value: "http://advisory-agent-service:8003"
+        volumeMounts:
+        - name: config
+          mountPath: /app/config
+          readOnly: true
+        - name: crew-config
+          mountPath: /app/crew-config
+          readOnly: true
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+      volumes:
+      - name: config
+        configMap:
+          name: model-configs
+      - name: crew-config
+        configMap:
+          name: crew-ai-config
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: orchestrator-sa
+  namespace: intellibank-agents
+  annotations:
+    iam.gke.io/gcp-service-account: orchestrator@PROJECT_ID.iam.gserviceaccount.com
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: orchestrator-netpol
+  namespace: intellibank-agents
+spec:
+  podSelector:
+    matchLabels:
+      component: orchestrator
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: default
+    ports:
+    - protocol: TCP
+      port: 8000
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          component: risk-agent
+    ports:
+    - protocol: TCP
+      port: 8001
+  - to:
+    - podSelector:
+        matchLabels:
+          component: fraud-agent
+    ports:
+    - protocol: TCP
+      port: 8002
+  - to:
+    - podSelector:
+        matchLabels:
+          component: advisory-agent
+    ports:
+    - protocol: TCP
+      port: 8003
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 443  # HTTPS for external APIs
+    - protocol: TCP
+      port: 5432  # PostgreSQL
+    - protocol: TCP
+      port: 6379  # Redis

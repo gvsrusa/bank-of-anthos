@@ -1,0 +1,62 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: intellibank-agents-development
+
+namespace: intellibank-agents
+
+resources:
+  - ../../base
+
+patchesStrategicMerge:
+  - replicas-patch.yaml
+  - resources-patch.yaml
+  - secrets-patch.yaml
+
+images:
+  - name: risk-agent
+    newName: gcr.io/bank-of-anthos-469601/risk-agent
+    newTag: development
+  - name: fraud-agent
+    newName: gcr.io/bank-of-anthos-469601/fraud-agent
+    newTag: development
+  - name: advisory-agent
+    newName: gcr.io/bank-of-anthos-469601/advisory-agent
+    newTag: development
+  - name: orchestrator
+    newName: gcr.io/bank-of-anthos-469601/orchestrator
+    newTag: development
+
+commonLabels:
+  environment: development
+  
+patches:
+  - target:
+      kind: Deployment
+      name: risk-assessment-agent
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target:
+      kind: Deployment
+      name: fraud-detection-agent
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target:
+      kind: Deployment
+      name: financial-advisory-agent
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target:
+      kind: Deployment
+      name: agent-orchestrator
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1

@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: risk-agent-service
+  namespace: intellibank-agents
+  labels:
+    app: intellibank
+    component: risk-agent
+spec:
+  selector:
+    app: intellibank
+    component: risk-agent
+  ports:
+  - name: http
+    port: 8001
+    targetPort: 8001
+    protocol: TCP
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+    protocol: TCP
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fraud-agent-service
+  namespace: intellibank-agents
+  labels:
+    app: intellibank
+    component: fraud-agent
+spec:
+  selector:
+    app: intellibank
+    component: fraud-agent
+  ports:
+  - name: http
+    port: 8002
+    targetPort: 8002
+    protocol: TCP
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+    protocol: TCP
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: advisory-agent-service
+  namespace: intellibank-agents
+  labels:
+    app: intellibank
+    component: advisory-agent
+spec:
+  selector:
+    app: intellibank
+    component: advisory-agent
+  ports:
+  - name: http
+    port: 8003
+    targetPort: 8003
+    protocol: TCP
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+    protocol: TCP
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator-service
+  namespace: intellibank-agents
+  labels:
+    app: intellibank
+    component: orchestrator
+spec:
+  selector:
+    app: intellibank
+    component: orchestrator
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+    protocol: TCP
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+    protocol: TCP
+  type: ClusterIP
+---
+# External service to expose orchestrator for Bank of Anthos integration
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator-external
+  namespace: intellibank-agents
+  labels:
+    app: intellibank
+    component: orchestrator
+spec:
+  selector:
+    app: intellibank
+    component: orchestrator
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8000
+    protocol: TCP
+  type: LoadBalancer
