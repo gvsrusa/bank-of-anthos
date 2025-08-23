@@ -1,0 +1,164 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-server
+  namespace: intellibank
+  labels:
+    app: mcp-server
+    version: v1
+    component: ai-mcp
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mcp-server
+  template:
+    metadata:
+      labels:
+        app: mcp-server
+        version: v1
+        component: ai-mcp
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9091"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: intellibank-ai-agents
+      containers:
+      - name: mcp-server
+        image: gcr.io/bank-of-anthos-469601/mcp-server:latest
+        ports:
+        - containerPort: 8005
+          name: mcp
+        - containerPort: 9091
+          name: metrics
+        env:
+        - name: MCP_PORT
+          value: "8005"
+        - name: METRICS_PORT
+          value: "9091"
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: ai-agent-secrets
+              key: jwt-secret
+        - name: MCP_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ai-agent-secrets
+              key: mcp-api-key
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: ai-agent-secrets
+              key: database-url
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: ai-agent-secrets
+              key: redis-url
+        - name: RISK_AGENT_URL
+          value: "http://risk-agent:8001"
+        - name: FRAUD_AGENT_URL
+          value: "http://fraud-agent:8002"
+        - name: ADVISORY_AGENT_URL
+          value: "http://advisory-agent:8003"
+        - name: ORCHESTRATION_SERVICE_URL
+          value: "http://orchestration-service:8004"
+        - name: KUBERNETES_NAMESPACE
+          value: "intellibank"
+        - name: MCP_REQUIRE_AUTH
+          value: "true"
+        - name: ENABLE_K8S_TOOLS
+          value: "true"
+        - name: LOG_LEVEL
+          value: "INFO"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8005
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8005
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 10001
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - mcp-server
+              topologyKey: kubernetes.io/hostname
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-server
+  namespace: intellibank
+  labels:
+    app: mcp-server
+    component: ai-mcp
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8005
+    targetPort: 8005
+    protocol: TCP
+    name: mcp
+  - port: 9091
+    targetPort: 9091
+    protocol: TCP
+    name: metrics
+  selector:
+    app: mcp-server
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-server-metrics
+  namespace: intellibank
+  labels:
+    app: mcp-server
+    component: ai-mcp
+spec:
+  type: ClusterIP
+  ports:
+  - port: 9091
+    targetPort: 9091
+    protocol: TCP
+    name: metrics
+  selector:
+    app: mcp-server

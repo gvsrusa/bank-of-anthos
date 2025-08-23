@@ -1,0 +1,174 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: financial-policy-controller
+  namespace: intellibank
+  labels:
+    app: financial-policy-controller
+    version: v1
+    component: controller
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: financial-policy-controller
+  template:
+    metadata:
+      labels:
+        app: financial-policy-controller
+        version: v1
+        component: controller
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: financial-policy-controller
+      containers:
+      - name: controller
+        image: gcr.io/bank-of-anthos-469601/financial-policy-controller:latest
+        ports:
+        - containerPort: 9090
+          name: metrics
+        env:
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ai-agent-secrets
+              key: gemini-api-key
+        - name: GEMINI_MODEL
+          value: "gemini-1.5-pro"
+        - name: KUBERNETES_NAMESPACE
+          value: "intellibank"
+        - name: RISK_AGENT_URL
+          value: "http://risk-agent:8001"
+        - name: FRAUD_AGENT_URL
+          value: "http://fraud-agent:8002"
+        - name: ADVISORY_AGENT_URL
+          value: "http://advisory-agent:8003"
+        - name: ORCHESTRATION_SERVICE_URL
+          value: "http://orchestration-service:8004"
+        - name: LOG_LEVEL
+          value: "INFO"
+        - name: PYTHONPATH
+          value: "/app"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 9090
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 9090
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 10001
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - financial-policy-controller
+              topologyKey: kubernetes.io/hostname
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: financial-policy-controller
+  namespace: intellibank
+  labels:
+    app: financial-policy-controller
+    component: controller
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: financial-policy-controller
+  labels:
+    app: financial-policy-controller
+    component: controller
+rules:
+# Core Kubernetes resources
+- apiGroups: [""]
+  resources: ["pods", "services", "configmaps", "secrets", "events"]
+  verbs: ["get", "list", "watch", "create", "update", "patch"]
+# Custom resources
+- apiGroups: ["intellibank.com"]
+  resources: ["financialpolicies", "riskassessments", "frauddetections"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["intellibank.com"]
+  resources: ["financialpolicies/status", "riskassessments/status", "frauddetections/status"]
+  verbs: ["get", "update", "patch"]
+# Coordination for leader election
+- apiGroups: ["coordination.k8s.io"]
+  resources: ["leases"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+# Metrics and monitoring
+- apiGroups: ["metrics.k8s.io"]
+  resources: ["pods", "nodes"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: financial-policy-controller
+  labels:
+    app: financial-policy-controller
+    component: controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: financial-policy-controller
+subjects:
+- kind: ServiceAccount
+  name: financial-policy-controller
+  namespace: intellibank
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: financial-policy-controller
+  namespace: intellibank
+  labels:
+    app: financial-policy-controller
+    component: controller
+spec:
+  type: ClusterIP
+  ports:
+  - port: 9090
+    targetPort: 9090
+    protocol: TCP
+    name: metrics
+  selector:
+    app: financial-policy-controller

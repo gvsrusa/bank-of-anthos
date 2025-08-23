@@ -116,6 +116,52 @@ limitations under the License.
         </div>
       </div>
 
+      <!-- AI Assistant Chat Interface -->
+      <div class="row col-lg-12 mb-4 align-items-start">
+        <div class="col-lg-12">
+          <div class="card ai-chat-card">
+            <div class="card-header">
+              <div class="row align-items-center">
+                <div class="col">
+                  <h4 class="card-header-title">
+                    <span class="material-icons mr-2">smart_toy</span>
+                    IntelliBank AI Assistant
+                  </h4>
+                </div>
+                <div class="col-auto">
+                  <button class="btn btn-sm btn-outline-primary" id="toggle-ai-chat">
+                    <span class="material-icons">chat</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="card-body ai-chat-container" id="ai-chat-container" style="display: none;">
+              <div class="chat-messages" id="chat-messages">
+                <div class="ai-message">
+                  <span class="material-icons ai-avatar">psychology</span>
+                  <div class="message-content">
+                    Hello! I'm your IntelliBank AI Assistant. I can help you with financial analysis, investment advice, fraud detection, and more. How can I assist you today?
+                  </div>
+                </div>
+              </div>
+              <div class="chat-input-container">
+                <div class="input-group">
+                  <input type="text" class="form-control" id="ai-chat-input" placeholder="Ask me anything about your finances...">
+                  <div class="input-group-append">
+                    <button class="btn btn-primary" type="button" id="send-ai-message">
+                      <span class="material-icons">send</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="ai-suggestions">
+                <small class="text-muted">Try asking: "Analyze my spending", "Check for fraud", "Investment advice"</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Transaction History Table -->
       <div class="row col-lg-12 mb-4 align-items-start">
         <div class="col-lg-12">
@@ -125,6 +171,7 @@ limitations under the License.
                 <div class="col">
                   <h4 class="card-header-title">
                     Transaction History
+                    <span class="badge badge-info ml-2" id="ai-insights-badge" style="display: none;">AI Insights Available</span>
                   </h4>
                 </div>
               </div>

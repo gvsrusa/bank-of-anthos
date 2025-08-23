@@ -1,0 +1,219 @@
+apiVersion: intellibank.com/v1
+kind: FinancialPolicy
+metadata:
+  name: high-value-transaction-policy
+  namespace: intellibank
+  labels:
+    policy-category: risk
+    compliance: "PCI-DSS,SOX"
+spec:
+  policyType: risk
+  severity: high
+  description: "Policy for high-value transactions requiring enhanced risk assessment"
+  rules:
+  - name: large-transaction-threshold
+    condition: "transaction.amount > 10000"
+    action: review
+    threshold:
+      value: 10000
+      operator: gt
+      unit: USD
+  - name: unusual-velocity
+    condition: "customer.daily_volume > customer.avg_daily_volume * 5"
+    action: flag
+    threshold:
+      value: 5
+      operator: gt
+      unit: multiplier
+  enforcement:
+    mode: strict
+    aiAgent: risk-agent
+    automatedResponse: true
+    escalationPath:
+    - "risk-manager@intellibank.com"
+    - "compliance-officer@intellibank.com"
+  compliance:
+    frameworks:
+    - PCI-DSS
+    - SOX
+    auditTrail: true
+    reportingFrequency: realtime
+  aiConfiguration:
+    geminiModel: gemini-1.5-pro
+    contextWindow: 50000
+    temperature: 0.1
+    evaluationPrompt: |
+      Analyze this high-value transaction for risk factors including:
+      - Customer transaction patterns
+      - Merchant risk profile
+      - Geographic anomalies
+      - Time-based patterns
+      Provide detailed risk assessment with confidence score.
+---
+apiVersion: intellibank.com/v1
+kind: FinancialPolicy
+metadata:
+  name: fraud-detection-policy
+  namespace: intellibank
+  labels:
+    policy-category: fraud
+    compliance: "PCI-DSS"
+spec:
+  policyType: fraud
+  severity: critical
+  description: "Real-time fraud detection policy using ML and AI analysis"
+  rules:
+  - name: velocity-check
+    condition: "transaction_count_5min > 5"
+    action: deny
+    threshold:
+      value: 5
+      operator: gt
+      unit: count
+  - name: geographic-anomaly
+    condition: "transaction.location != customer.usual_locations"
+    action: review
+  - name: device-mismatch
+    condition: "device.fingerprint != customer.known_devices"
+    action: flag
+  enforcement:
+    mode: strict
+    aiAgent: fraud-agent
+    automatedResponse: true
+    escalationPath:
+    - "fraud-team@intellibank.com"
+    - "security-ops@intellibank.com"
+  compliance:
+    frameworks:
+    - PCI-DSS
+    auditTrail: true
+    reportingFrequency: realtime
+  aiConfiguration:
+    geminiModel: gemini-1.5-flash
+    contextWindow: 30000
+    temperature: 0.05
+    evaluationPrompt: |
+      Perform fraud analysis on this transaction considering:
+      - Behavioral patterns and anomalies
+      - Device and location consistency
+      - Transaction velocity and timing
+      - Historical fraud indicators
+      Provide binary fraud/legitimate classification with reasoning.
+---
+apiVersion: intellibank.com/v1
+kind: FinancialPolicy
+metadata:
+  name: kyc-compliance-policy
+  namespace: intellibank
+  labels:
+    policy-category: compliance
+    compliance: "GDPR,Basel-III"
+spec:
+  policyType: kyc
+  severity: high
+  description: "Know Your Customer compliance policy for account verification"
+  rules:
+  - name: identity-verification
+    condition: "customer.identity_verified == false"
+    action: review
+  - name: document-expiry
+    condition: "customer.documents.expiry < current_date + 30days"
+    action: flag
+  - name: pep-screening
+    condition: "customer.pep_status == true"
+    action: review
+  enforcement:
+    mode: advisory
+    aiAgent: advisory-agent
+    automatedResponse: false
+    escalationPath:
+    - "compliance-officer@intellibank.com"
+    - "legal@intellibank.com"
+  compliance:
+    frameworks:
+    - GDPR
+    - Basel-III
+    auditTrail: true
+    reportingFrequency: daily
+  aiConfiguration:
+    geminiModel: gemini-1.5-pro
+    contextWindow: 100000
+    temperature: 0.2
+    evaluationPrompt: |
+      Review customer KYC documentation and profile for:
+      - Identity verification completeness
+      - Document authenticity and validity
+      - PEP (Politically Exposed Person) status
+      - Sanctions and watchlist screening
+      - Risk categorization based on profile
+      Provide compliance assessment with recommendations.
+---
+apiVersion: intellibank.com/v1
+kind: RiskAssessment
+metadata:
+  name: transaction-risk-001
+  namespace: intellibank
+  labels:
+    transaction-id: "TXN-20250823-001"
+    customer-id: "CUST-12345"
+spec:
+  transactionId: "TXN-20250823-001"
+  customerId: "CUST-12345"
+  assessmentType: operational
+  priority: high
+  inputData:
+    amount: 15000.00
+    currency: USD
+    merchantCategory: "5411"
+    location:
+      country: US
+      region: CA
+      coordinates:
+        lat: 37.7749
+        lng: -122.4194
+    customerProfile:
+      riskScore: 35.5
+      accountAge: 730
+      transactionHistory:
+        avgMonthlyVolume: 8500.00
+        maxSingleTransaction: 12000.00
+        frequentMerchants: ["Amazon", "Walmart", "Shell"]
+  aiConfiguration:
+    modelVersion: "gemini-1.5-pro"
+    maxResponseTime: 100
+    confidenceThreshold: 0.8
+---
+apiVersion: intellibank.com/v1
+kind: FraudDetection
+metadata:
+  name: fraud-analysis-001
+  namespace: intellibank
+  labels:
+    transaction-id: "TXN-20250823-002"
+    customer-id: "CUST-67890"
+spec:
+  transactionId: "TXN-20250823-002"
+  customerId: "CUST-67890"
+  detectionModel: hybrid
+  inputFeatures:
+    transactionAmount: 2500.00
+    transactionTime: "2025-08-23T10:30:00Z"
+    merchantInfo:
+      name: "Online Electronics Store"
+      category: "5732"
+      location: "Unknown"
+    customerBehavior:
+      avgTransactionAmount: 450.00
+      transactionFrequency: 12
+      unusualPatterns:
+      - "transaction_at_unusual_hour"
+      - "new_merchant_category"
+    deviceFingerprint:
+      deviceId: "DEV-UNKNOWN-001"
+      ipAddress: "192.168.1.100"
+      location: "Remote Location"
+      newDevice: true
+  thresholds:
+    mlConfidence: 0.7
+    aiConfidence: 0.8
+    riskScore: 70

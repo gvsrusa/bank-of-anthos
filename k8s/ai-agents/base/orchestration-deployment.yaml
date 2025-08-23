@@ -1,0 +1,168 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestration-service
+  namespace: intellibank
+  labels:
+    app: orchestration-service
+    version: v1
+    component: ai-orchestration
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: orchestration-service
+  template:
+    metadata:
+      labels:
+        app: orchestration-service
+        version: v1
+        component: ai-orchestration
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: intellibank-ai-agents
+      containers:
+      - name: orchestration-service
+        image: gcr.io/bank-of-anthos-469601/orchestration-service:latest
+        ports:
+        - containerPort: 8004
+          name: http
+        - containerPort: 9090
+          name: metrics
+        env:
+        - name: PORT
+          value: "8004"
+        - name: METRICS_PORT
+          value: "9090"
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ai-agent-secrets
+              key: gemini-api-key
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: ai-agent-secrets
+              key: jwt-secret
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: ai-agent-secrets
+              key: database-url
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: ai-agent-secrets
+              key: redis-url
+        - name: RISK_AGENT_URL
+          value: "http://risk-agent:8001"
+        - name: FRAUD_AGENT_URL
+          value: "http://fraud-agent:8002"
+        - name: ADVISORY_AGENT_URL
+          value: "http://advisory-agent:8003"
+        - name: CREW_VERBOSE
+          value: "false"
+        - name: CREW_MEMORY_ENABLED
+          value: "true"
+        - name: MAX_CONCURRENT_ORCHESTRATIONS
+          value: "3"
+        - name: TASK_TIMEOUT_SECONDS
+          value: "600"
+        - name: LOG_LEVEL
+          value: "INFO"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8004
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8004
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 10001
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: cache
+          mountPath: /app/cache
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: cache
+        emptyDir: {}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - orchestration-service
+              topologyKey: kubernetes.io/hostname
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestration-service
+  namespace: intellibank
+  labels:
+    app: orchestration-service
+    component: ai-orchestration
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8004
+    targetPort: 8004
+    protocol: TCP
+    name: http
+  - port: 9090
+    targetPort: 9090
+    protocol: TCP
+    name: metrics
+  selector:
+    app: orchestration-service
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestration-service-metrics
+  namespace: intellibank
+  labels:
+    app: orchestration-service
+    component: ai-orchestration
+spec:
+  type: ClusterIP
+  ports:
+  - port: 9090
+    targetPort: 9090
+    protocol: TCP
+    name: metrics
+  selector:
+    app: orchestration-service

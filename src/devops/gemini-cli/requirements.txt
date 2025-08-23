@@ -1,0 +1,8 @@
+kubernetes>=28.1.0
+google-generativeai>=0.3.2
+click>=8.1.7
+pyyaml>=6.0.1
+rich>=13.7.0
+httpx>=0.25.1
+asyncio>=3.4.3
+structlog>=23.2.0

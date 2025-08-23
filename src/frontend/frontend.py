@@ -613,6 +613,72 @@ def create_app():
         resp.delete_cookie(app.config['CONSENT_COOKIE'])
         return resp
 
+    @app.route('/api/ai/chat', methods=['POST'])
+    def ai_chat():
+        """
+        Handle AI assistant chat requests
+        """
+        token = request.cookies.get(app.config['TOKEN_NAME'])
+        if not verify_token(token):
+            return jsonify({'error': 'Authentication required'}), 401
+        
+        try:
+            data = request.get_json()
+            message = data.get('message', '')
+            user_context = data.get('user_context', {})
+            
+            # Simple response for basic queries
+            if any(keyword in message.lower() for keyword in ['hello', 'hi', 'help']):
+                return jsonify({
+                    'message': 'Hello! I can help you with financial analysis, fraud detection, investment advice, and more. What would you like to know?',
+                    'insights': []
+                })
+            
+            # For complex queries, suggest using orchestration
+            return jsonify({
+                'message': 'For detailed analysis, I\'ll need to coordinate with our specialist AI agents. This may take a moment while I gather comprehensive insights.',
+                'insights': [],
+                'requires_orchestration': True
+            })
+            
+        except Exception as e:
+            app.logger.error('AI chat error: %s', str(e))
+            return jsonify({'error': 'AI service temporarily unavailable'}), 500
+
+    @app.route('/api/orchestrate', methods=['POST'])
+    def orchestrate_agents():
+        """
+        Proxy requests to orchestration service
+        """
+        token = request.cookies.get(app.config['TOKEN_NAME'])
+        if not verify_token(token):
+            return jsonify({'error': 'Authentication required'}), 401
+        
+        try:
+            # Forward request to orchestration service
+            orchestration_url = os.getenv('ORCHESTRATION_SERVICE_URL', 'http://orchestration-service:8004')
+            
+            headers = {
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {token}'
+            }
+            
+            response = requests.post(
+                f'{orchestration_url}/orchestrate',
+                json=request.get_json(),
+                headers=headers,
+                timeout=app.config['BACKEND_TIMEOUT'] * 10  # Longer timeout for AI processing
+            )
+            
+            if response.ok:
+                return jsonify(response.json())
+            else:
+                return jsonify({'error': 'Orchestration service error'}), response.status_code
+                
+        except Exception as e:
+            app.logger.error('Orchestration proxy error: %s', str(e))
+            return jsonify({'error': 'Orchestration service temporarily unavailable'}), 500
+
     def decode_token(token):
         return jwt.decode(algorithms='RS256',
                           jwt=token,

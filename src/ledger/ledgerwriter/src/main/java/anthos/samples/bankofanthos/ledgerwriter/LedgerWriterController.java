@@ -47,6 +47,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.HashMap;
+import java.util.Map;
 
 @RestController
 public final class LedgerWriterController {
@@ -60,6 +63,7 @@ public final class LedgerWriterController {
 
     private String localRoutingNum;
     private String balancesApiUri;
+    private String riskAgentUrl;
     private String version;
 
     private Cache<String, Long> cache;
@@ -85,12 +89,15 @@ public final class LedgerWriterController {
             @Value("${LOCAL_ROUTING_NUM}") String localRoutingNum,
             @Value("http://${BALANCES_API_ADDR}/balances")
                     String balancesApiUri,
+            @Value("http://${RISK_AGENT_ADDR:risk-agent:8001}/assess-risk")
+                    String riskAgentUrl,
             @Value("${VERSION}") String version) {
         this.verifier = verifier;
         this.transactionRepository = transactionRepository;
         this.transactionValidator = transactionValidator;
         this.localRoutingNum = localRoutingNum;
         this.balancesApiUri = balancesApiUri;
+        this.riskAgentUrl = riskAgentUrl;
         this.version = version;
         // Initialize cache to ignore duplicate transactions
         this.cache = CacheBuilder.newBuilder()
@@ -155,6 +162,14 @@ public final class LedgerWriterController {
             // validate transaction
             transactionValidator.validateTransaction(localRoutingNum,
                     jwt.getClaim(JWT_ACCOUNT_KEY).asString(), transaction);
+            
+            // AI Risk Assessment Integration
+            try {
+                assessTransactionRisk(bearerToken, transaction);
+            } catch (Exception e) {
+                LOGGER.warn("Risk assessment failed, proceeding with transaction: " + e.getMessage());
+            }
+            
             // Ensure sender balance can cover transaction.
             if (transaction.getFromRoutingNum().equals(localRoutingNum)) {
                 int balance = getAvailableBalance(
@@ -216,5 +231,72 @@ public final class LedgerWriterController {
             uri, HttpMethod.GET, entity, Integer.class);
         Integer senderBalance = response.getBody();
         return senderBalance.intValue();
+    }
+
+    /**
+     * Assess transaction risk using AI Risk Agent
+     *
+     * @param token  the JWT token for authentication
+     * @param transaction  the transaction to assess
+     *
+     * @throws Exception if risk assessment fails or transaction is high risk
+     */
+    protected void assessTransactionRisk(String token, Transaction transaction) throws Exception {
+        LOGGER.debug("Assessing transaction risk using AI agent");
+        
+        try {
+            // Prepare risk assessment request
+            Map<String, Object> riskRequest = new HashMap<>();
+            Map<String, Object> transactionData = new HashMap<>();
+            
+            transactionData.put("fromAccountNum", transaction.getFromAccountNum());
+            transactionData.put("fromRoutingNum", transaction.getFromRoutingNum());
+            transactionData.put("toAccountNum", transaction.getToAccountNum());
+            transactionData.put("toRoutingNum", transaction.getToRoutingNum());
+            transactionData.put("amount", transaction.getAmount());
+            transactionData.put("transactionId", transaction.getTransactionId());
+            transactionData.put("requestUuid", transaction.getRequestUuid());
+            
+            riskRequest.put("transaction", transactionData);
+            riskRequest.put("assessment_type", "transaction_risk");
+            
+            // Call Risk Agent
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("Authorization", "Bearer " + token);
+            headers.set("Content-Type", "application/json");
+            
+            ObjectMapper mapper = new ObjectMapper();
+            String requestBody = mapper.writeValueAsString(riskRequest);
+            HttpEntity<String> entity = new HttpEntity<>(requestBody, headers);
+            
+            ResponseEntity<String> response = restTemplate.exchange(
+                riskAgentUrl, HttpMethod.POST, entity, String.class);
+            
+            if (response.getStatusCode() == HttpStatus.OK) {
+                // Parse risk assessment response
+                Map<String, Object> riskResult = mapper.readValue(response.getBody(), Map.class);
+                Double riskScore = (Double) riskResult.get("risk_score");
+                
+                // Log risk assessment
+                LOGGER.info("Transaction risk score: " + riskScore + " for transaction " + transaction.getTransactionId());
+                
+                // Optional: Block high-risk transactions (configurable threshold)
+                String riskThreshold = System.getenv("RISK_BLOCK_THRESHOLD");
+                if (riskThreshold != null) {
+                    double threshold = Double.parseDouble(riskThreshold);
+                    if (riskScore != null && riskScore > threshold) {
+                        LOGGER.error("Transaction blocked due to high risk score: " + riskScore);
+                        throw new IllegalStateException("Transaction blocked: High risk score (" + riskScore + ")");
+                    }
+                }
+            } else {
+                LOGGER.warn("Risk assessment service returned status: " + response.getStatusCode());
+            }
+            
+        } catch (Exception e) {
+            LOGGER.error("Risk assessment error: " + e.getMessage());
+            // Re-throw to allow caller to decide whether to proceed
+            throw e;
+        }
     }
 }

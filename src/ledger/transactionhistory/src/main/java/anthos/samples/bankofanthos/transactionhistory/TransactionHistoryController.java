@@ -37,6 +37,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
 
 /**
  * Controller for the TransactionHistory service.
@@ -56,11 +65,16 @@ public final class TransactionHistoryController {
     private Integer extraLatencyMillis;
     @Value("${HISTORY_LIMIT:100}")
     private Integer historyLimit;
+    @Value("http://${FRAUD_AGENT_ADDR:fraud-agent:8002}/detect-fraud")
+    private String fraudAgentUrl;
     private String version;
 
     private JWTVerifier verifier;
     private LedgerReader ledgerReader;
     private LoadingCache<String, Deque<Transaction>> cache;
+    
+    @Autowired
+    RestTemplate restTemplate;
 
     /**
      * Constructor.
@@ -184,6 +198,13 @@ public final class TransactionHistoryController {
             // Load from cache
             Deque<Transaction> historyList = cache.get(accountId);
 
+            // AI Fraud Detection Integration - analyze transaction patterns
+            try {
+                analyzeFraudPatterns(bearerToken, accountId, new ArrayList<>(historyList));
+            } catch (Exception e) {
+                LOGGER.warn("Fraud analysis failed for account " + accountId + ": " + e.getMessage());
+            }
+
             // Set artificial extra latency.
             LOGGER.debug("Setting artificial latency");
             if (extraLatencyMillis != null) {
@@ -205,6 +226,89 @@ public final class TransactionHistoryController {
             LOGGER.error("Cache error");
             return new ResponseEntity<>("cache error",
                                               HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /**
+     * Analyze transaction patterns for fraud detection using AI Fraud Agent
+     *
+     * @param token  the JWT token for authentication
+     * @param accountId  the account ID to analyze
+     * @param transactions  list of transactions to analyze
+     */
+    protected void analyzeFraudPatterns(String token, String accountId, List<Transaction> transactions) {
+        LOGGER.debug("Analyzing fraud patterns for account: " + accountId);
+        
+        try {
+            // Skip if no transactions
+            if (transactions.isEmpty()) {
+                return;
+            }
+            
+            // Prepare fraud detection request
+            Map<String, Object> fraudRequest = new HashMap<>();
+            List<Map<String, Object>> transactionList = new ArrayList<>();
+            
+            // Convert transactions to map format (limit to recent 50 for performance)
+            int limit = Math.min(transactions.size(), 50);
+            for (int i = 0; i < limit; i++) {
+                Transaction t = transactions.get(i);
+                Map<String, Object> transactionData = new HashMap<>();
+                
+                transactionData.put("transactionId", t.getTransactionId());
+                transactionData.put("fromAccountNum", t.getFromAccountNum());
+                transactionData.put("fromRoutingNum", t.getFromRoutingNum());
+                transactionData.put("toAccountNum", t.getToAccountNum());
+                transactionData.put("toRoutingNum", t.getToRoutingNum());
+                transactionData.put("amount", t.getAmount());
+                transactionData.put("timestamp", t.getTimestamp());
+                transactionData.put("accountLabel", t.getAccountLabel());
+                
+                transactionList.add(transactionData);
+            }
+            
+            fraudRequest.put("user_id", accountId);
+            fraudRequest.put("transactions", transactionList);
+            fraudRequest.put("analysis_type", "pattern_analysis");
+            
+            // Call Fraud Agent asynchronously (don't block transaction history)
+            new Thread(() -> {
+                try {
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.set("Authorization", "Bearer " + token);
+                    headers.set("Content-Type", "application/json");
+                    
+                    ObjectMapper mapper = new ObjectMapper();
+                    String requestBody = mapper.writeValueAsString(fraudRequest);
+                    HttpEntity<String> entity = new HttpEntity<>(requestBody, headers);
+                    
+                    ResponseEntity<String> response = restTemplate.exchange(
+                        fraudAgentUrl, HttpMethod.POST, entity, String.class);
+                    
+                    if (response.getStatusCode() == HttpStatus.OK) {
+                        Map<String, Object> fraudResult = mapper.readValue(response.getBody(), Map.class);
+                        Double fraudScore = (Double) fraudResult.get("fraud_score");
+                        Boolean hasSuspiciousActivity = (Boolean) fraudResult.get("has_suspicious_activity");
+                        
+                        LOGGER.info("Fraud analysis for account " + accountId + 
+                                   " - Score: " + fraudScore + 
+                                   ", Suspicious: " + hasSuspiciousActivity);
+                        
+                        // Log alerts for high-risk patterns
+                        if (hasSuspiciousActivity != null && hasSuspiciousActivity) {
+                            LOGGER.warn("FRAUD ALERT: Suspicious activity detected for account " + accountId);
+                        }
+                    } else {
+                        LOGGER.warn("Fraud detection service returned status: " + response.getStatusCode());
+                    }
+                    
+                } catch (Exception e) {
+                    LOGGER.error("Fraud pattern analysis error for account " + accountId + ": " + e.getMessage());
+                }
+            }).start();
+            
+        } catch (Exception e) {
+            LOGGER.error("Failed to initiate fraud analysis: " + e.getMessage());
         }
     }
 }
